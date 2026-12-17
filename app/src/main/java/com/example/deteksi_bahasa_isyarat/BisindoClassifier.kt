@@ -48,8 +48,9 @@ class BisindoClassifier(context: Context) {
         val handOptions = HandLandmarker.HandLandmarkerOptions.builder()
             .setBaseOptions(baseOptions)
             .setNumHands(2)
-            .setMinHandDetectionConfidence(0.4f)
-            .setMinHandPresenceConfidence(0.4f)
+            .setMinHandDetectionConfidence(0.6f)
+            .setMinHandPresenceConfidence(0.6f)
+            .setMinTrackingConfidence(0.6f)
             .setRunningMode(RunningMode.IMAGE)
             .build()
         handLandmarker = HandLandmarker.createFromOptions(context, handOptions)
@@ -85,8 +86,34 @@ class BisindoClassifier(context: Context) {
         return PredictionResult(predictedLabel, maxConf, handDetected = true, box = box)
     }
 
-    /** Kotak pembatas semua tangan, ternormalisasi 0..1. Null kalau tidak ada tangan. */
+    /**
+     * Kotak pembatas semua tangan, ternormalisasi 0..1. Null kalau tidak ada tangan.
+     *
+     * Kamera belakang melihat tangan jauh lebih kecil di frame, jadi deteksi penuh dulu,
+     * lalu coba crop tengah 55% dan 30% (kamera belakang butuh ini; kamera depan langsung kena).
+     */
     private fun handBox(bitmap: Bitmap): FloatArray? {
+        detectBox(bitmap)?.let { return it }
+
+        for (zoom in ZOOM_LEVELS) {
+            val w = (bitmap.width * zoom).toInt()
+            val h = (bitmap.height * zoom).toInt()
+            val ox = (bitmap.width - w) / 2
+            val oy = (bitmap.height - h) / 2
+            val sub = Bitmap.createBitmap(bitmap, ox, oy, w, h)
+            val b = detectBox(sub)
+            sub.recycle()
+            if (b == null) continue
+            return floatArrayOf(
+                ((b[0] * w + ox) / bitmap.width), ((b[1] * h + oy) / bitmap.height),
+                ((b[2] * w + ox) / bitmap.width), ((b[3] * h + oy) / bitmap.height)
+            )
+        }
+        return null
+    }
+
+    /** Kotak mentah (dengan padding) pada bitmap apa adanya. */
+    private fun detectBox(bitmap: Bitmap): FloatArray? {
         val result = handLandmarker.detect(BitmapImageBuilder(bitmap).build())
         val landmarksList = result.landmarks()
         if (landmarksList.isEmpty()) return null
@@ -132,5 +159,10 @@ class BisindoClassifier(context: Context) {
     fun close() {
         interpreter.close()
         handLandmarker.close()
+    }
+
+    private companion object {
+        /** Zoom crop tengah untuk tangan yang jauh (kamera belakang). */
+        val ZOOM_LEVELS = floatArrayOf(0.55f, 0.30f)
     }
 }

@@ -32,6 +32,20 @@
         android:textStyle="bold"
         app:layout_constraintTop_toTopOf="parent" />
 
+    <!-- Penghitung FPS & waktu inferensi -->
+    <TextView
+        android:id="@+id/tvStats"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_margin="8dp"
+        android:background="#99000000"
+        android:padding="6dp"
+        android:text="0.0 FPS | 0 ms"
+        android:textColor="#00E676"
+        android:textSize="12sp"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/tvHeader" />
+
     <!-- Panel Hasil Deteksi & Susun Kata -->
     <LinearLayout
         android:id="@+id/panelResult"
